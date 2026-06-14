@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fund Ledger — Mutual Fund Research</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1F2D4A;
+    --ink-soft:#3E4F73;
+    --parchment:#F6F1E4;
+    --parchment-line:#E1D4B8;
+    --card:#FFFCF4;
+    --gold:#B8860B;
+    --gold-deep:#8A6508;
+    --green:#2F6B4F;
+    --red:#A8432F;
+    --muted:#8A8270;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{ margin:0; padding:0; }
+
+  body{
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--ink);
+    background-color:var(--parchment);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      var(--parchment-line) 32px
+    );
+    background-attachment:local;
+    min-height:100vh;
+    padding:32px 16px 80px;
+  }
+
+  .ledger{
+    max-width:920px;
+    margin:0 auto;
+    background:var(--card);
+    border:1px solid var(--parchment-line);
+    border-radius:6px;
+    box-shadow:0 18px 50px -30px rgba(31,45,74,0.45);
+    overflow:hidden;
+  }
+
+  /* ---------- COVER ---------- */
+  .cover{
+    padding:36px 40px 28px;
+    border-bottom:2px solid var(--ink);
+    position:relative;
+  }
+  .cover-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:10px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    color:var(--gold-deep);
+    text-transform:uppercase;
+  }
+  .stamp-date{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+  .cover h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:44px;
+    margin:4px 0 8px;
+    letter-spacing:-0.01em;
+  }
+  .cover p{
+    margin:0;
+    color:var(--ink-soft);
+    font-size:15px;
+    max-width:520px;
+    line-height:1.5;
+  }
+
+  /* ---------- TABS ---------- */
+  .tabs{
+    display:flex;
+    gap:4px;
+    padding:0 40px;
+    border-bottom:1px solid var(--parchment-line);
+    background:var(--parchment);
+  }
+  .tab-btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    background:none;
+    border:none;
+    border-bottom:2px solid transparent;
+    padding:14px 6px;
+    margin-right:22px;
+    cursor:pointer;
+    transition:color 0.15s ease;
+  }
+  .tab-btn:hover{ color:var(--ink); }
+  .tab-btn.active{
+    color:var(--ink);
+    border-bottom-color:var(--gold);
+  }
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; }
+
+  /* ---------- INPUT PANEL ---------- */
+  .input-panel{
+    padding:28px 40px;
+    border-bottom:1px solid var(--parchment-line);
+  }
+  .input-panel label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+  textarea{
+    width:100%;
+    min-height:96px;
+    resize:vertical;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13.5px;
+    line-height:1.6;
+    padding:12px 14px;
+    border:1px solid var(--parchment-line);
+    border-radius:4px;
+    background:#fffef9;
+    color:var(--ink);
+  }
+  textarea:focus{
+    outline:none;
+    border-color:var(--gold);
+  }
+  .input-actions{
+    margin-top:12px;
+    display:flex;
+    gap:10px;
+  }
+
+  /* ---------- BUTTONS ---------- */
+  .btn{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-weight:600;
+    font-size:13.5px;
+    padding:10px 18px;
+    border-radius:4px;
+    cursor:pointer;
+    border:1px solid transparent;
+    transition:transform 0.08s ease, opacity 0.15s ease;
+  }
+  .btn:active{ transform:translateY(1px); }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .btn-primary{ background:var(--ink); color:var(--parchment); }
+  .btn-primary:hover:not(:disabled){ background:var(--ink-soft); }
+
+  .btn-outline{ background:transparent; color:var(--ink); border-color:var(--ink); }
+  .btn-outline:hover:not(:disabled){ background:var(--ink); color:var(--parchment); }
+
+  .btn-ghost{ background:transparent; color:var(--gold-deep); border-color:var(--gold); }
+  .btn-ghost:hover:not(:disabled){ background:var(--gold); color:#fff; }
+
+  .btn-text{ background:transparent; color:var(--muted); border:none; padding:10px 6px; }
+  .btn-text:hover:not(:disabled){ color:var(--red); }
+
+  /* ---------- CHIPS ---------- */
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:16px;
+  }
+  .chip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--parchment);
+    border:1px solid var(--parchment-line);
+    border-radius:20px;
+    padding:6px 6px 6px 14px;
+    font-size:13px;
+  }
+  .chip .status-dot{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--muted);
+    flex-shrink:0;
+  }
+  .chip .status-dot.done{ background:var(--green); }
+  .chip .status-dot.error{ background:var(--red); }
+  .chip .status-dot.loading{
+    background:var(--gold);
+    animation:pulse 1s infinite ease-in-out;
+  }
+  @keyframes pulse{
+    0%,100%{ opacity:0.35; }
+    50%{ opacity:1; }
+  }
+  .chip button{
+    border:none;
+    background:none;
+    color:var(--muted);
+    font-size:15px;
+    line-height:1;
+    cursor:pointer;
+    padding:2px 4px;
+  }
+  .chip button:hover{ color:var(--red); }
+
+  /* ---------- ACTION BAR ---------- */
+  .action-bar{
+    padding:20px 40px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    border-bottom:1px solid var(--parchment-line);
+  }
+  .status{
+    padding:0 40px;
+    min-height:22px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--muted);
+    margin-top:14px;
+  }
+  .status.error{ color:var(--red); }
+
+  /* ---------- TABLE ---------- */
+  .table-wrap{
+    padding:24px 40px 40px;
+    overflow-x:auto;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    min-width:1500px;
+  }
+  thead th{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    text-align:left;
+    padding:8px 10px;
+    border-bottom:2px solid var(--ink);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:12px 10px;
+    border-bottom:1px dashed var(--parchment-line);
+    vertical-align:top;
+  }
+  tbody tr:hover{ background:rgba(184,134,11,0.05); }
+  .fund-name{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:14.5px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .num{ font-family:'IBM Plex Mono', monospace; }
+  .num.positive{ color:var(--green); }
+  .num.negative{ color:var(--red); }
+  .empty-row td{
+    text-align:center;
+    color:var(--muted);
+    padding:40px 10px;
+    font-style:italic;
+  }
+  .row-error{ color:var(--red); font-size:12px; font-style:italic; }
+
+  #managerTable{ min-width:1400px; }
+  #managerTable td{ white-space:normal; }
+
+  /* ---------- RESEARCH CARDS ---------- */
+  .research-cards{
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .research-card{
+    border:1px solid var(--parchment-line);
+    border-radius:6px;
+    background:#fffef9;
+    padding:20px 22px;
+  }
+  .research-card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    margin-bottom:8px;
+  }
+  .research-card h3{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:18px;
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .research-tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--gold-deep);
+    border:1px solid var(--gold);
+    border-radius:20px;
+    padding:3px 10px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .research-card p{
+    margin:0 0 10px;
+    font-size:14px;
+    line-height:1.6;
+    color:var(--ink-soft);
+  }
+  .research-card ul{
+    margin:0 0 10px;
+    padding-left:20px;
+    font-size:13.5px;
+    line-height:1.7;
+    color:var(--ink);
+  }
+  .research-card .outlook{
+    font-size:13px;
+    font-style:italic;
+    color:var(--muted);
+    border-top:1px dashed var(--parchment-line);
+    padding-top:10px;
+    margin-top:4px;
+  }
+  .research-card .card-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:10px;
+  }
+  .research-card .updated{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  /* stamp signature element */
+  .stamp{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:22px; height:22px;
+    border:1.5px solid var(--green);
+    border-radius:50%;
+    color:var(--green);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    font-weight:600;
+    transform:rotate(-12deg);
+    flex-shrink:0;
+    opacity:0.85;
+  }
+  .small-link{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    background:none;
+    border:none;
+    cursor:pointer;
+    text-decoration:underline;
+    padding:0;
+  }
+  .small-link:hover{ color:var(--gold-deep); }
+
+  /* ---------- ASK PANEL ---------- */
+  .ask-panel{
+    padding:28px 40px;
+    border-bottom:1px solid var(--parchment-line);
+  }
+  .ask-panel label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+  .ask-row{
+    display:flex;
+    gap:10px;
+  }
+  .ask-row input{
+    flex:1;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14px;
+    padding:11px 14px;
+    border:1px solid var(--parchment-line);
+    border-radius:4px;
+    background:#fffef9;
+    color:var(--ink);
+  }
+  .ask-row input:focus{ outline:none; border-color:var(--gold); }
+
+  .chat-log{
+    margin-top:18px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .msg{
+    max-width:85%;
+    padding:12px 16px;
+    border-radius:6px;
+    font-size:14px;
+    line-height:1.6;
+    white-space:pre-wrap;
+  }
+  .msg-user{
+    align-self:flex-end;
+    background:var(--ink);
+    color:var(--parchment);
+    border-radius:6px 6px 2px 6px;
+  }
+  .msg-assistant{
+    align-self:flex-start;
+    background:var(--parchment);
+    border:1px solid var(--parchment-line);
+    border-radius:6px 6px 6px 2px;
+    color:var(--ink);
+  }
+  .msg-assistant.loading{
+    color:var(--muted);
+    font-style:italic;
+  }
+  .msg-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .msg-user .msg-label{ color:#D9B45C; text-align:right; }
+</style>
+</head>
+<body>
+
+<div class="ledger">
+
+  <header class="cover">
+    <div class="cover-top">
+      <span class="eyebrow">Mutual Fund Research Ledger</span>
+      <span class="stamp-date" id="todayDate"></span>
+    </div>
+    <h1>Fund Ledger</h1>
+    <p>Research Indian mutual funds, the people who manage them, and detailed performance metrics — Claude pulls current data from the web, you export it all as a spreadsheet.</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="funds" onclick="switchTab('funds')">Funds</button>
+    <button class="tab-btn" data-tab="managers" onclick="switchTab('managers')">Fund managers</button>
+    <button class="tab-btn" data-tab="research" onclick="switchTab('research')">Research</button>
+    <button class="tab-btn" data-tab="ask" onclick="switchTab('ask')">Ask</button>
+  </nav>
+
+  <div class="tab-panel active" id="tab-funds">
+
+  <section class="input-panel">
+    <label for="fundInput">Add scheme names — one per line</label>
+    <textarea id="fundInput" placeholder="e.g.
+Parag Parikh Flexi Cap Fund
+HDFC Mid-Cap Opportunities Fund
+SBI Small Cap Fund"></textarea>
+    <div class="input-actions">
+      <button id="addBtn" class="btn btn-ghost">+ Add to ledger</button>
+    </div>
+    <div class="chips" id="chipList"></div>
+  </section>
+
+  <section class="action-bar">
+    <button id="researchBtn" class="btn btn-primary">Research all funds</button>
+    <button id="exportBtn" class="btn btn-outline" disabled>Download Excel</button>
+    <button id="clearBtn" class="btn btn-text">Clear ledger</button>
+  </section>
+
+  <div class="status" id="status"></div>
+
+  <section class="table-wrap">
+    <table id="resultsTable">
+      <thead>
+        <tr>
+          <th>Scheme name</th>
+          <th>AMC</th>
+          <th>Category</th>
+          <th>NAV (₹)</th>
+          <th>NAV date</th>
+          <th>AUM (₹ Cr)</th>
+          <th>Expense ratio (%)</th>
+          <th>1Y return (%)</th>
+          <th>3Y return (%)</th>
+          <th>5Y return (%)</th>
+          <th>YTD return (%)</th>
+          <th>Alpha</th>
+          <th>Beta</th>
+          <th>Std deviation</th>
+          <th>Sharpe ratio</th>
+          <th>Risk</th>
+          <th>Fund manager</th>
+          <th>Benchmark</th>
+          <th>Exit load</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody">
+        <tr class="empty-row"><td colspan="19">No funds added yet — type some scheme names above and click "Add to ledger".</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  </div>
+
+  <div class="tab-panel" id="tab-managers">
+
+  <section class="input-panel">
+    <label for="managerInput">Add fund manager names — one per line</label>
+    <textarea id="managerInput" placeholder="e.g.
+Rajeev Thakkar
+Sankaran Naren
+S Naren"></textarea>
+    <div class="input-actions">
+      <button id="managerAddBtn" class="btn btn-ghost">+ Add to ledger</button>
+    </div>
+    <div class="chips" id="managerChipList"></div>
+  </section>
+
+  <section class="action-bar">
+    <button id="managerResearchBtn" class="btn btn-primary">Research all managers</button>
+    <button id="managerExportBtn" class="btn btn-outline" disabled>Download Excel</button>
+    <button id="managerClearBtn" class="btn btn-text">Clear ledger</button>
+  </section>
+
+  <div class="status" id="managerStatus"></div>
+
+  <section class="table-wrap">
+    <table id="managerTable">
+      <thead>
+        <tr>
+          <th>Fund manager</th>
+          <th>Current AMC</th>
+          <th>Funds currently managed</th>
+          <th>Experience (yrs)</th>
+          <th>Total AUM managed (₹ Cr)</th>
+          <th>Past AMCs</th>
+          <th>Education / background</th>
+          <th>Notable funds</th>
+          <th>Performance highlight</th>
+        </tr>
+      </thead>
+      <tbody id="managerBody">
+        <tr class="empty-row"><td colspan="9">No fund managers added yet — type names above and click "Add to ledger".</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  </div>
+
+  <div class="tab-panel" id="tab-research">
+
+  <section class="input-panel">
+    <label for="researchInput">Add research topics — one per line (AMCs, market news, scheme categories, themes, anything)</label>
+    <textarea id="researchInput" placeholder="e.g.
+ICICI Prudential AMC overview
+Outlook for small cap mutual funds in India 2026
+Latest SEBI mutual fund regulation changes
+Flexi cap vs multi cap funds — which category is better right now"></textarea>
+    <div class="input-actions">
+      <button id="researchAddBtn" class="btn btn-ghost">+ Add to ledger</button>
+    </div>
+    <div class="chips" id="researchChipList"></div>
+  </section>
+
+  <section class="action-bar">
+    <button id="researchRunBtn" class="btn btn-primary">Research all topics</button>
+    <button id="researchExportBtn" class="btn btn-outline" disabled>Download Excel</button>
+    <button id="researchClearBtn" class="btn btn-text">Clear ledger</button>
+  </section>
+
+  <div class="status" id="researchStatus"></div>
+
+  <section class="table-wrap" style="overflow-x:visible;">
+    <div class="research-cards" id="researchCards"></div>
+  </section>
+
+  </div>
+
+  <div class="tab-panel" id="tab-ask">
+
+  <section class="ask-panel" style="border-bottom:none;">
+    <label for="chatInput">Quick questions and follow-ups — chat about anything you've researched, or ask something new</label>
+    <div class="ask-row">
+      <input type="text" id="chatInput" placeholder="e.g. Which of these funds has the best Sharpe ratio? Or: Summarize what you found on small cap fund outlook." />
+      <button id="chatSendBtn" class="btn btn-primary">Ask</button>
+    </div>
+    <div class="chat-log" id="chatLog"></div>
+  </section>
+
+  </div>
+
+</div>
+
+<script>
+const STORAGE_LIST_KEY = 'fund-list';
+const dataKey = (name) => 'fund-data:' + name.trim().toLowerCase();
+
+let funds = []; // [{ name, status: 'idle'|'loading'|'done'|'error', data: {...} | null, error: string|null }]
+
+const els = {
+  input: document.getElementById('fundInput'),
+  addBtn: document.getElementById('addBtn'),
+  chipList: document.getElementById('chipList'),
+  researchBtn: document.getElementById('researchBtn'),
+  exportBtn: document.getElementById('exportBtn'),
+  clearBtn: document.getElementById('clearBtn'),
+  status: document.getElementById('status'),
+  body: document.getElementById('resultsBody'),
+  todayDate: document.getElementById('todayDate'),
+  chatInput: document.getElementById('chatInput'),
+  chatSendBtn: document.getElementById('chatSendBtn'),
+  chatLog: document.getElementById('chatLog'),
+};
+
+const managerEls = {
+  input: document.getElementById('managerInput'),
+  addBtn: document.getElementById('managerAddBtn'),
+  chipList: document.getElementById('managerChipList'),
+  researchBtn: document.getElementById('managerResearchBtn'),
+  exportBtn: document.getElementById('managerExportBtn'),
+  clearBtn: document.getElementById('managerClearBtn'),
+  status: document.getElementById('managerStatus'),
+  body: document.getElementById('managerBody'),
+};
+
+const researchEls = {
+  input: document.getElementById('researchInput'),
+  addBtn: document.getElementById('researchAddBtn'),
+  chipList: document.getElementById('researchChipList'),
+  runBtn: document.getElementById('researchRunBtn'),
+  exportBtn: document.getElementById('researchExportBtn'),
+  clearBtn: document.getElementById('researchClearBtn'),
+  status: document.getElementById('researchStatus'),
+  cards: document.getElementById('researchCards'),
+};
+
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+els.todayDate.textContent = new Date().toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+
+// ---------- INIT / LOAD ----------
+async function init(){
+  try{
+    const res = await window.storage.get(STORAGE_LIST_KEY, false);
+    const names = res ? JSON.parse(res.value) : [];
+    for(const name of names){
+      const entry = { name, status:'idle', data:null, error:null };
+      try{
+        const d = await window.storage.get(dataKey(name), false);
+        if(d){
+          entry.data = JSON.parse(d.value);
+          entry.status = 'done';
+        }
+      }catch(e){ /* no cached data */ }
+      funds.push(entry);
+    }
+  }catch(e){ /* no list yet */ }
+  render();
+}
+
+async function saveList(){
+  try{
+    await window.storage.set(STORAGE_LIST_KEY, JSON.stringify(funds.map(f=>f.name)), false);
+  }catch(e){ console.error('Failed to save fund list', e); }
+}
+
+async function saveFundData(name, data){
+  try{
+    await window.storage.set(dataKey(name), JSON.stringify(data), false);
+  }catch(e){ console.error('Failed to cache fund data', e); }
+}
+
+async function removeFundData(name){
+  try{ await window.storage.delete(dataKey(name), false); }catch(e){ /* ignore */ }
+}
+
+// ---------- ADD / REMOVE ----------
+els.addBtn.addEventListener('click', () => {
+  const lines = els.input.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added = 0;
+  for(const name of lines){
+    if(!funds.some(f => f.name.toLowerCase() === name.toLowerCase())){
+      funds.push({ name, status:'idle', data:null, error:null });
+      added++;
+    }
+  }
+  if(added > 0){
+    els.input.value = '';
+    saveList();
+    render();
+  }
+});
+
+function removeFund(index){
+  const fund = funds[index];
+  funds.splice(index, 1);
+  saveList();
+  removeFundData(fund.name);
+  render();
+}
+
+els.clearBtn.addEventListener('click', async () => {
+  if(funds.length === 0) return;
+  if(!confirm('Clear all funds from the ledger? This removes cached research too.')) return;
+  for(const f of funds){ await removeFundData(f.name); }
+  funds = [];
+  await saveList();
+  render();
+});
+
+// ---------- RESEARCH ----------
+els.researchBtn.addEventListener('click', async () => {
+  if(funds.length === 0){
+    setStatus('Add at least one fund name first.', true);
+    return;
+  }
+  els.researchBtn.disabled = true;
+  const total = funds.length;
+  for(let i=0;i<funds.length;i++){
+    const fund = funds[i];
+    setStatus(`Researching ${i+1} of ${total}: ${fund.name} …`);
+    fund.status = 'loading';
+    fund.error = null;
+    render();
+    try{
+      const data = await researchFund(fund.name);
+      fund.data = data;
+      fund.status = 'done';
+      await saveFundData(fund.name, data);
+    }catch(err){
+      fund.status = 'error';
+      fund.error = err.message || 'Failed to research this fund.';
+    }
+    render();
+  }
+  setStatus(`Done. Researched ${total} fund(s).`);
+  els.researchBtn.disabled = false;
+});
+
+async function researchFund(name){
+  const system = `You are a meticulous financial data researcher focused on Indian mutual funds. Search the web for current, factual information about the mutual fund scheme named "${name}". Find: the AMC / fund house name, scheme category (e.g. Large Cap, Flexi Cap, Mid Cap, Small Cap, ELSS, Debt, Hybrid etc.), the latest NAV and its date, AUM in Rs Crore, total expense ratio (%), CAGR returns for 1 year / 3 year / 5 year, year-to-date (YTD) return (%), risk-adjusted performance metrics (alpha, beta, standard deviation, Sharpe ratio), risk level (e.g. Very High, High, Moderate, Low), fund manager name(s), benchmark index, and exit load. Use at most 3 web searches. After researching, respond with ONLY a single valid JSON object and nothing else — no markdown fences, no commentary. Use exactly these keys: fund_name, amc, category, nav, nav_date, aum_cr, expense_ratio, return_1y, return_3y, return_5y, return_ytd, alpha, beta, std_deviation, sharpe_ratio, risk_level, fund_manager, benchmark, exit_load. For numeric fields (nav, aum_cr, expense_ratio, return_1y, return_3y, return_5y, return_ytd, alpha, beta, std_deviation, sharpe_ratio) give plain numbers without units or commas, or the string "N/A" if unavailable. For all other fields give short strings, or "N/A" if unavailable.`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: system,
+      messages: [
+        { role: "user", content: `Research the Indian mutual fund: "${name}" and return the JSON object as instructed.` }
+      ],
+      tools: [ { type: "web_search_20250305", name: "web_search" } ]
+    })
+  });
+
+  if(!response.ok){
+    throw new Error(`API error (${response.status})`);
+  }
+
+  const result = await response.json();
+  const text = (result.content || [])
+    .filter(b => b.type === 'text')
+    .map(b => b.text)
+    .join('\n');
+
+  const match = text.match(/\{[\s\S]*\}/);
+  if(!match){
+    throw new Error('Could not parse a response for this fund.');
+  }
+
+  let parsed;
+  try{
+    parsed = JSON.parse(match[0]);
+  }catch(e){
+    throw new Error('Received an invalid response for this fund.');
+  }
+
+  parsed._fetched_at = new Date().toISOString();
+  return parsed;
+}
+
+// retry a single fund
+async function retryFund(index){
+  const fund = funds[index];
+  fund.status = 'loading';
+  fund.error = null;
+  render();
+  setStatus(`Researching: ${fund.name} …`);
+  try{
+    const data = await researchFund(fund.name);
+    fund.data = data;
+    fund.status = 'done';
+    await saveFundData(fund.name, data);
+  }catch(err){
+    fund.status = 'error';
+    fund.error = err.message || 'Failed to research this fund.';
+  }
+  setStatus('');
+  render();
+}
+
+// ---------- EXPORT ----------
+els.exportBtn.addEventListener('click', () => {
+  const rows = funds
+    .filter(f => f.status === 'done' && f.data)
+    .map(f => {
+      const d = f.data;
+      return {
+        'Scheme Name': d.fund_name || f.name,
+        'AMC': d.amc,
+        'Category': d.category,
+        'NAV (₹)': d.nav,
+        'NAV Date': d.nav_date,
+        'AUM (₹ Cr)': d.aum_cr,
+        'Expense Ratio (%)': d.expense_ratio,
+        '1Y Return (%)': d.return_1y,
+        '3Y Return (%)': d.return_3y,
+        '5Y Return (%)': d.return_5y,
+        'YTD Return (%)': d.return_ytd,
+        'Alpha': d.alpha,
+        'Beta': d.beta,
+        'Std Deviation': d.std_deviation,
+        'Sharpe Ratio': d.sharpe_ratio,
+        'Risk Level': d.risk_level,
+        'Fund Manager': d.fund_manager,
+        'Benchmark': d.benchmark,
+        'Exit Load': d.exit_load,
+        'Last Updated': d._fetched_at ? new Date(d._fetched_at).toLocaleString('en-IN') : ''
+      };
+    });
+
+  if(rows.length === 0){
+    setStatus('No researched funds to export yet.', true);
+    return;
+  }
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:30},{wch:16},{wch:14},{wch:10},{wch:12},{wch:12},{wch:10},
+    {wch:10},{wch:10},{wch:10},{wch:10},{wch:8},{wch:8},{wch:10},{wch:10},
+    {wch:12},{wch:24},{wch:20},{wch:14},{wch:20}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Mutual Funds');
+
+  const blob = new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mutual_fund_research.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// ---------- FUND MANAGERS ----------
+const MANAGER_LIST_KEY = 'manager-list';
+const managerDataKey = (name) => 'manager-data:' + name.trim().toLowerCase();
+
+let managers = []; // [{ name, status, data, error }]
+
+async function initManagers(){
+  try{
+    const res = await window.storage.get(MANAGER_LIST_KEY, false);
+    const names = res ? JSON.parse(res.value) : [];
+    for(const name of names){
+      const entry = { name, status:'idle', data:null, error:null };
+      try{
+        const d = await window.storage.get(managerDataKey(name), false);
+        if(d){
+          entry.data = JSON.parse(d.value);
+          entry.status = 'done';
+        }
+      }catch(e){ /* no cached data */ }
+      managers.push(entry);
+    }
+  }catch(e){ /* no list yet */ }
+  renderManagers();
+}
+
+async function saveManagerList(){
+  try{
+    await window.storage.set(MANAGER_LIST_KEY, JSON.stringify(managers.map(m=>m.name)), false);
+  }catch(e){ console.error('Failed to save manager list', e); }
+}
+
+async function saveManagerData(name, data){
+  try{ await window.storage.set(managerDataKey(name), JSON.stringify(data), false); }
+  catch(e){ console.error('Failed to cache manager data', e); }
+}
+
+async function removeManagerData(name){
+  try{ await window.storage.delete(managerDataKey(name), false); }catch(e){ /* ignore */ }
+}
+
+managerEls.addBtn.addEventListener('click', () => {
+  const lines = managerEls.input.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added = 0;
+  for(const name of lines){
+    if(!managers.some(m => m.name.toLowerCase() === name.toLowerCase())){
+      managers.push({ name, status:'idle', data:null, error:null });
+      added++;
+    }
+  }
+  if(added > 0){
+    managerEls.input.value = '';
+    saveManagerList();
+    renderManagers();
+  }
+});
+
+function removeManager(index){
+  const m = managers[index];
+  managers.splice(index, 1);
+  saveManagerList();
+  removeManagerData(m.name);
+  renderManagers();
+}
+
+managerEls.clearBtn.addEventListener('click', async () => {
+  if(managers.length === 0) return;
+  if(!confirm('Clear all fund managers from the ledger? This removes cached research too.')) return;
+  for(const m of managers){ await removeManagerData(m.name); }
+  managers = [];
+  await saveManagerList();
+  renderManagers();
+});
+
+managerEls.researchBtn.addEventListener('click', async () => {
+  if(managers.length === 0){
+    setManagerStatus('Add at least one fund manager name first.', true);
+    return;
+  }
+  managerEls.researchBtn.disabled = true;
+  const total = managers.length;
+  for(let i=0;i<managers.length;i++){
+    const m = managers[i];
+    setManagerStatus(`Researching ${i+1} of ${total}: ${m.name} …`);
+    m.status = 'loading';
+    m.error = null;
+    renderManagers();
+    try{
+      const data = await researchManager(m.name);
+      m.data = data;
+      m.status = 'done';
+      await saveManagerData(m.name, data);
+    }catch(err){
+      m.status = 'error';
+      m.error = err.message || 'Failed to research this fund manager.';
+    }
+    renderManagers();
+  }
+  setManagerStatus(`Done. Researched ${total} fund manager(s).`);
+  managerEls.researchBtn.disabled = false;
+});
+
+async function researchManager(name){
+  const system = `You are a meticulous financial data researcher focused on Indian mutual fund managers. Search the web for current, factual information about the fund manager named "${name}". Find: the AMC (fund house) they currently work for, the mutual fund schemes they currently manage (as a short comma-separated list), their total years of experience in fund management / investing, the approximate total AUM (in Rs Crore) across funds they manage, AMCs they have worked at previously (comma-separated, or "N/A"), their educational background / qualifications, 1-2 notable funds they are known for managing, and a brief 1-2 sentence performance highlight (e.g. how their flagship fund has performed vs benchmark or peers). Use at most 3 web searches. After researching, respond with ONLY a single valid JSON object and nothing else — no markdown fences, no commentary. Use exactly these keys: manager_name, current_amc, funds_managed, experience_years, total_aum_cr, past_amcs, education, notable_funds, performance_highlight. For numeric fields (experience_years, total_aum_cr) give plain numbers without units or commas, or the string "N/A" if unavailable. For all other fields give short strings, or "N/A" if unavailable.`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: system,
+      messages: [
+        { role: "user", content: `Research the Indian mutual fund manager: "${name}" and return the JSON object as instructed.` }
+      ],
+      tools: [ { type: "web_search_20250305", name: "web_search" } ]
+    })
+  });
+
+  if(!response.ok){
+    throw new Error(`API error (${response.status})`);
+  }
+
+  const result = await response.json();
+  const text = (result.content || [])
+    .filter(b => b.type === 'text')
+    .map(b => b.text)
+    .join('\n');
+
+  const match = text.match(/\{[\s\S]*\}/);
+  if(!match){
+    throw new Error('Could not parse a response for this fund manager.');
+  }
+
+  let parsed;
+  try{
+    parsed = JSON.parse(match[0]);
+  }catch(e){
+    throw new Error('Received an invalid response for this fund manager.');
+  }
+
+  parsed._fetched_at = new Date().toISOString();
+  return parsed;
+}
+
+async function retryManager(index){
+  const m = managers[index];
+  m.status = 'loading';
+  m.error = null;
+  renderManagers();
+  setManagerStatus(`Researching: ${m.name} …`);
+  try{
+    const data = await researchManager(m.name);
+    m.data = data;
+    m.status = 'done';
+    await saveManagerData(m.name, data);
+  }catch(err){
+    m.status = 'error';
+    m.error = err.message || 'Failed to research this fund manager.';
+  }
+  setManagerStatus('');
+  renderManagers();
+}
+
+managerEls.exportBtn.addEventListener('click', () => {
+  const rows = managers
+    .filter(m => m.status === 'done' && m.data)
+    .map(m => {
+      const d = m.data;
+      return {
+        'Fund Manager': d.manager_name || m.name,
+        'Current AMC': d.current_amc,
+        'Funds Currently Managed': d.funds_managed,
+        'Experience (Years)': d.experience_years,
+        'Total AUM Managed (₹ Cr)': d.total_aum_cr,
+        'Past AMCs': d.past_amcs,
+        'Education / Background': d.education,
+        'Notable Funds': d.notable_funds,
+        'Performance Highlight': d.performance_highlight,
+        'Last Updated': d._fetched_at ? new Date(d._fetched_at).toLocaleString('en-IN') : ''
+      };
+    });
+
+  if(rows.length === 0){
+    setManagerStatus('No researched fund managers to export yet.', true);
+    return;
+  }
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:22},{wch:18},{wch:36},{wch:14},{wch:18},{wch:24},{wch:30},{wch:28},{wch:40},{wch:20}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Fund Managers');
+
+  const blob = new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'fund_manager_research.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+function setManagerStatus(msg, isError=false){
+  managerEls.status.textContent = msg;
+  managerEls.status.classList.toggle('error', !!isError);
+}
+
+function renderManagers(){
+  // chips
+  managerEls.chipList.innerHTML = '';
+  managers.forEach((m, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot ' + m.status;
+    chip.appendChild(dot);
+    const label = document.createElement('span');
+    label.textContent = m.name;
+    chip.appendChild(label);
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Remove';
+    removeBtn.addEventListener('click', () => removeManager(i));
+    chip.appendChild(removeBtn);
+    managerEls.chipList.appendChild(chip);
+  });
+
+  // table
+  if(managers.length === 0){
+    managerEls.body.innerHTML = `<tr class="empty-row"><td colspan="9">No fund managers added yet — type names above and click "Add to ledger".</td></tr>`;
+  } else {
+    managerEls.body.innerHTML = managers.map((m, i) => {
+      if(m.status === 'loading'){
+        return `<tr><td class="fund-name">${escapeHtml(m.name)}</td><td colspan="8" class="row-error" style="font-style:normal;color:var(--muted)">Researching…</td></tr>`;
+      }
+      if(m.status === 'error'){
+        return `<tr><td class="fund-name">${escapeHtml(m.name)}</td><td colspan="7" class="row-error">${escapeHtml(m.error || 'Research failed.')}</td><td><button class="small-link" onclick="retryManager(${i})">Retry</button></td></tr>`;
+      }
+      if(m.status === 'done' && m.data){
+        const d = m.data;
+        return `<tr>
+          <td class="fund-name"><span class="stamp">✓</span>${escapeHtml(d.manager_name || m.name)}</td>
+          <td>${escapeHtml(d.current_amc || 'N/A')}</td>
+          <td>${escapeHtml(d.funds_managed || 'N/A')}</td>
+          <td>${numCell(d.experience_years)}</td>
+          <td>${numCell(d.total_aum_cr)}</td>
+          <td>${escapeHtml(d.past_amcs || 'N/A')}</td>
+          <td>${escapeHtml(d.education || 'N/A')}</td>
+          <td>${escapeHtml(d.notable_funds || 'N/A')}</td>
+          <td>${escapeHtml(d.performance_highlight || 'N/A')}</td>
+        </tr>`;
+      }
+      return `<tr><td class="fund-name">${escapeHtml(m.name)}</td><td colspan="8" style="color:var(--muted);font-style:italic">Not researched yet</td></tr>`;
+    }).join('');
+  }
+
+  const doneCount = managers.filter(m => m.status === 'done').length;
+  managerEls.exportBtn.disabled = doneCount === 0;
+}
+
+// ---------- OPEN-ENDED RESEARCH ----------
+const RESEARCH_LIST_KEY = 'research-list';
+const researchDataKey = (topic) => 'research-data:' + topic.trim().toLowerCase();
+
+let researchItems = []; // [{ topic, status, data, error }]
+
+async function initResearch(){
+  try{
+    const res = await window.storage.get(RESEARCH_LIST_KEY, false);
+    const topics = res ? JSON.parse(res.value) : [];
+    for(const topic of topics){
+      const entry = { topic, status:'idle', data:null, error:null };
+      try{
+        const d = await window.storage.get(researchDataKey(topic), false);
+        if(d){
+          entry.data = JSON.parse(d.value);
+          entry.status = 'done';
+        }
+      }catch(e){ /* no cached data */ }
+      researchItems.push(entry);
+    }
+  }catch(e){ /* no list yet */ }
+  renderResearch();
+}
+
+async function saveResearchList(){
+  try{
+    await window.storage.set(RESEARCH_LIST_KEY, JSON.stringify(researchItems.map(r=>r.topic)), false);
+  }catch(e){ console.error('Failed to save research list', e); }
+}
+
+async function saveResearchData(topic, data){
+  try{ await window.storage.set(researchDataKey(topic), JSON.stringify(data), false); }
+  catch(e){ console.error('Failed to cache research data', e); }
+}
+
+async function removeResearchData(topic){
+  try{ await window.storage.delete(researchDataKey(topic), false); }catch(e){ /* ignore */ }
+}
+
+researchEls.addBtn.addEventListener('click', () => {
+  const lines = researchEls.input.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added = 0;
+  for(const topic of lines){
+    if(!researchItems.some(r => r.topic.toLowerCase() === topic.toLowerCase())){
+      researchItems.push({ topic, status:'idle', data:null, error:null });
+      added++;
+    }
+  }
+  if(added > 0){
+    researchEls.input.value = '';
+    saveResearchList();
+    renderResearch();
+  }
+});
+
+function removeResearchItem(index){
+  const r = researchItems[index];
+  researchItems.splice(index, 1);
+  saveResearchList();
+  removeResearchData(r.topic);
+  renderResearch();
+}
+
+researchEls.clearBtn.addEventListener('click', async () => {
+  if(researchItems.length === 0) return;
+  if(!confirm('Clear all research topics? This removes cached reports too.')) return;
+  for(const r of researchItems){ await removeResearchData(r.topic); }
+  researchItems = [];
+  await saveResearchList();
+  renderResearch();
+});
+
+researchEls.runBtn.addEventListener('click', async () => {
+  if(researchItems.length === 0){
+    setResearchStatus('Add at least one research topic first.', true);
+    return;
+  }
+  researchEls.runBtn.disabled = true;
+  const total = researchItems.length;
+  for(let i=0;i<researchItems.length;i++){
+    const r = researchItems[i];
+    setResearchStatus(`Researching ${i+1} of ${total}: ${r.topic} …`);
+    r.status = 'loading';
+    r.error = null;
+    renderResearch();
+    try{
+      const data = await researchTopic(r.topic);
+      r.data = data;
+      r.status = 'done';
+      await saveResearchData(r.topic, data);
+    }catch(err){
+      r.status = 'error';
+      r.error = err.message || 'Failed to research this topic.';
+    }
+    renderResearch();
+  }
+  setResearchStatus(`Done. Researched ${total} topic(s).`);
+  researchEls.runBtn.disabled = false;
+});
+
+async function researchTopic(topic){
+  const system = `You are a meticulous research assistant covering the Indian mutual fund industry — AMCs (fund houses), market news and trends, scheme categories, regulations, and investing themes. Search the web for current, factual information about the following topic: "${topic}". Use at most 4 web searches. After researching, respond with ONLY a single valid JSON object and nothing else — no markdown fences, no commentary. Use exactly these keys: title (a short descriptive title for this topic), tag (one or two words categorizing it, e.g. "AMC", "Market News", "Category", "Regulation", "Theme"), summary (a clear 3-5 sentence overview of the topic, written in plain prose), key_points (an array of 3-6 short strings, each a notable fact, figure, or takeaway), related_funds_or_entities (a short comma-separated string naming relevant funds, AMCs, or entities, or "N/A"), outlook (1-2 sentences on the current outlook or what to watch next, or "N/A"). Keep all text concise and factual.`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: system,
+      messages: [
+        { role: "user", content: `Research this topic: "${topic}" and return the JSON object as instructed.` }
+      ],
+      tools: [ { type: "web_search_20250305", name: "web_search" } ]
+    })
+  });
+
+  if(!response.ok){
+    throw new Error(`API error (${response.status})`);
+  }
+
+  const result = await response.json();
+  const text = (result.content || [])
+    .filter(b => b.type === 'text')
+    .map(b => b.text)
+    .join('\n');
+
+  const match = text.match(/\{[\s\S]*\}/);
+  if(!match){
+    throw new Error('Could not parse a response for this topic.');
+  }
+
+  let parsed;
+  try{
+    parsed = JSON.parse(match[0]);
+  }catch(e){
+    throw new Error('Received an invalid response for this topic.');
+  }
+
+  parsed._fetched_at = new Date().toISOString();
+  return parsed;
+}
+
+async function retryResearch(index){
+  const r = researchItems[index];
+  r.status = 'loading';
+  r.error = null;
+  renderResearch();
+  setResearchStatus(`Researching: ${r.topic} …`);
+  try{
+    const data = await researchTopic(r.topic);
+    r.data = data;
+    r.status = 'done';
+    await saveResearchData(r.topic, data);
+  }catch(err){
+    r.status = 'error';
+    r.error = err.message || 'Failed to research this topic.';
+  }
+  setResearchStatus('');
+  renderResearch();
+}
+
+researchEls.exportBtn.addEventListener('click', () => {
+  const rows = researchItems
+    .filter(r => r.status === 'done' && r.data)
+    .map(r => {
+      const d = r.data;
+      return {
+        'Topic': r.topic,
+        'Title': d.title,
+        'Tag': d.tag,
+        'Summary': d.summary,
+        'Key Points': Array.isArray(d.key_points) ? d.key_points.join('; ') : (d.key_points || ''),
+        'Related Funds / Entities': d.related_funds_or_entities,
+        'Outlook': d.outlook,
+        'Last Updated': d._fetched_at ? new Date(d._fetched_at).toLocaleString('en-IN') : ''
+      };
+    });
+
+  if(rows.length === 0){
+    setResearchStatus('No researched topics to export yet.', true);
+    return;
+  }
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:28},{wch:28},{wch:14},{wch:60},{wch:60},{wch:30},{wch:40},{wch:20}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Research');
+
+  const blob = new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mutual_fund_topic_research.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+function setResearchStatus(msg, isError=false){
+  researchEls.status.textContent = msg;
+  researchEls.status.classList.toggle('error', !!isError);
+}
+
+function renderResearch(){
+  // chips
+  researchEls.chipList.innerHTML = '';
+  researchItems.forEach((r, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot ' + r.status;
+    chip.appendChild(dot);
+    const label = document.createElement('span');
+    label.textContent = r.topic;
+    chip.appendChild(label);
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Remove';
+    removeBtn.addEventListener('click', () => removeResearchItem(i));
+    chip.appendChild(removeBtn);
+    researchEls.chipList.appendChild(chip);
+  });
+
+  // cards
+  if(researchItems.length === 0){
+    researchEls.cards.innerHTML = `<div style="text-align:center;color:var(--muted);font-style:italic;padding:30px 10px;">No research topics added yet — type a topic above and click "Add to ledger".</div>`;
+  } else {
+    researchEls.cards.innerHTML = researchItems.map((r, i) => {
+      if(r.status === 'loading'){
+        return `<div class="research-card"><h3>${escapeHtml(r.topic)}</h3><p style="color:var(--muted);font-style:italic;">Researching…</p></div>`;
+      }
+      if(r.status === 'error'){
+        return `<div class="research-card"><h3>${escapeHtml(r.topic)}</h3><p class="row-error">${escapeHtml(r.error || 'Research failed.')}</p><button class="small-link" onclick="retryResearch(${i})">Retry</button></div>`;
+      }
+      if(r.status === 'done' && r.data){
+        const d = r.data;
+        const points = Array.isArray(d.key_points) ? d.key_points : [];
+        const updated = d._fetched_at ? new Date(d._fetched_at).toLocaleString('en-IN') : '';
+        return `<div class="research-card">
+          <div class="research-card-head">
+            <h3><span class="stamp">✓</span>${escapeHtml(d.title || r.topic)}</h3>
+            ${d.tag ? `<span class="research-tag">${escapeHtml(d.tag)}</span>` : ''}
+          </div>
+          <p>${escapeHtml(d.summary || '')}</p>
+          ${points.length ? `<ul>${points.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}
+          ${d.related_funds_or_entities && d.related_funds_or_entities !== 'N/A' ? `<p style="font-size:13px;"><strong>Related:</strong> ${escapeHtml(d.related_funds_or_entities)}</p>` : ''}
+          ${d.outlook && d.outlook !== 'N/A' ? `<p class="outlook">Outlook: ${escapeHtml(d.outlook)}</p>` : ''}
+          <div class="card-meta">
+            <span class="updated">Updated ${updated}</span>
+          </div>
+        </div>`;
+      }
+      return `<div class="research-card"><h3>${escapeHtml(r.topic)}</h3><p style="color:var(--muted);font-style:italic;">Not researched yet</p></div>`;
+    }).join('');
+  }
+
+  const doneCount = researchItems.filter(r => r.status === 'done').length;
+  researchEls.exportBtn.disabled = doneCount === 0;
+}
+
+// ---------- ASK / CHAT ----------
+let chatHistory = []; // [{role, content}]
+
+els.chatSendBtn.addEventListener('click', sendChatMessage);
+els.chatInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') sendChatMessage();
+});
+
+async function sendChatMessage(){
+  const text = els.chatInput.value.trim();
+  if(!text) return;
+  els.chatInput.value = '';
+  els.chatSendBtn.disabled = true;
+
+  chatHistory.push({ role:'user', content: text });
+  renderChat();
+
+  // loading placeholder
+  const loadingMsg = { role:'assistant', content:'Thinking…', loading:true };
+  chatHistory.push(loadingMsg);
+  renderChat();
+
+  try{
+    const known = funds.filter(f => f.status === 'done' && f.data);
+    const knownManagers = managers.filter(m => m.status === 'done' && m.data);
+    let context = '';
+    if(known.length){
+      context += '\n\nFor reference, here is fund data already researched in this session (use it if relevant, but feel free to look up anything else you need):\n'
+        + known.map(f => JSON.stringify(f.data)).join('\n');
+    }
+    if(knownManagers.length){
+      context += '\n\nHere is fund manager data already researched in this session:\n'
+        + knownManagers.map(m => JSON.stringify(m.data)).join('\n');
+    }
+    const knownResearch = researchItems.filter(r => r.status === 'done' && r.data);
+    if(knownResearch.length){
+      context += '\n\nHere are open-ended research topics already covered in this session:\n'
+        + knownResearch.map(r => JSON.stringify(r.data)).join('\n');
+    }
+
+    const system = `You are a knowledgeable, friendly research assistant focused on Indian mutual funds and personal finance. Answer the user's question clearly and conversationally, in plain text (no markdown headers or tables). Use web search if you need current data such as NAVs, returns, or fund details. Keep answers focused and not overly long.${context}`;
+
+    const apiMessages = chatHistory
+      .filter(m => !m.loading)
+      .map(m => ({ role: m.role, content: m.content }));
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: system,
+        messages: apiMessages,
+        tools: [ { type: "web_search_20250305", name: "web_search" } ]
+      })
+    });
+
+    if(!response.ok) throw new Error(`API error (${response.status})`);
+
+    const result = await response.json();
+    const replyText = (result.content || [])
+      .filter(b => b.type === 'text')
+      .map(b => b.text)
+      .join('\n')
+      .trim();
+
+    loadingMsg.content = replyText || "I couldn't find a clear answer to that — try rephrasing the question.";
+    loadingMsg.loading = false;
+  }catch(err){
+    loadingMsg.content = "Something went wrong getting an answer: " + (err.message || 'unknown error');
+    loadingMsg.loading = false;
+  }
+  renderChat();
+  els.chatSendBtn.disabled = false;
+}
+
+function renderChat(){
+  els.chatLog.innerHTML = chatHistory.map(m => {
+    const cls = m.role === 'user' ? 'msg msg-user' : ('msg msg-assistant' + (m.loading ? ' loading' : ''));
+    const label = m.role === 'user' ? 'You' : 'Research desk';
+    return `<div class="${cls}"><div class="msg-label">${label}</div>${escapeHtml(m.content)}</div>`;
+  }).join('');
+  els.chatLog.scrollTop = els.chatLog.scrollHeight;
+}
+
+// ---------- RENDER ----------
+function setStatus(msg, isError=false){
+  els.status.textContent = msg;
+  els.status.classList.toggle('error', !!isError);
+}
+
+function numCell(val, signed=false){
+  if(val === undefined || val === null || val === 'N/A' || val === '') return '<span class="num">N/A</span>';
+  const num = parseFloat(val);
+  if(isNaN(num)) return `<span class="num">${escapeHtml(String(val))}</span>`;
+  let cls = 'num';
+  if(signed){ cls += num >= 0 ? ' positive' : ' negative'; }
+  return `<span class="${cls}">${num}</span>`;
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function render(){
+  // chips
+  els.chipList.innerHTML = '';
+  funds.forEach((f, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot ' + f.status;
+    chip.appendChild(dot);
+    const label = document.createElement('span');
+    label.textContent = f.name;
+    chip.appendChild(label);
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Remove';
+    removeBtn.addEventListener('click', () => removeFund(i));
+    chip.appendChild(removeBtn);
+    els.chipList.appendChild(chip);
+  });
+
+  // table
+  if(funds.length === 0){
+    els.body.innerHTML = `<tr class="empty-row"><td colspan="19">No funds added yet — type some scheme names above and click "Add to ledger".</td></tr>`;
+  } else {
+    els.body.innerHTML = funds.map((f, i) => {
+      if(f.status === 'loading'){
+        return `<tr><td class="fund-name">${escapeHtml(f.name)}</td><td colspan="18" class="row-error" style="font-style:normal;color:var(--muted)">Researching…</td></tr>`;
+      }
+      if(f.status === 'error'){
+        return `<tr><td class="fund-name">${escapeHtml(f.name)}</td><td colspan="17" class="row-error">${escapeHtml(f.error || 'Research failed.')}</td><td><button class="small-link" onclick="retryFund(${i})">Retry</button></td></tr>`;
+      }
+      if(f.status === 'done' && f.data){
+        const d = f.data;
+        return `<tr>
+          <td class="fund-name"><span class="stamp">✓</span>${escapeHtml(d.fund_name || f.name)}</td>
+          <td>${escapeHtml(d.amc || 'N/A')}</td>
+          <td>${escapeHtml(d.category || 'N/A')}</td>
+          <td>${numCell(d.nav)}</td>
+          <td>${escapeHtml(d.nav_date || 'N/A')}</td>
+          <td>${numCell(d.aum_cr)}</td>
+          <td>${numCell(d.expense_ratio)}</td>
+          <td>${numCell(d.return_1y, true)}</td>
+          <td>${numCell(d.return_3y, true)}</td>
+          <td>${numCell(d.return_5y, true)}</td>
+          <td>${numCell(d.return_ytd, true)}</td>
+          <td>${numCell(d.alpha, true)}</td>
+          <td>${numCell(d.beta)}</td>
+          <td>${numCell(d.std_deviation)}</td>
+          <td>${numCell(d.sharpe_ratio)}</td>
+          <td>${escapeHtml(d.risk_level || 'N/A')}</td>
+          <td>${escapeHtml(d.fund_manager || 'N/A')}</td>
+          <td>${escapeHtml(d.benchmark || 'N/A')}</td>
+          <td>${escapeHtml(d.exit_load || 'N/A')}</td>
+        </tr>`;
+      }
+      // idle
+      return `<tr><td class="fund-name">${escapeHtml(f.name)}</td><td colspan="18" style="color:var(--muted);font-style:italic">Not researched yet</td></tr>`;
+    }).join('');
+  }
+
+  const doneCount = funds.filter(f => f.status === 'done').length;
+  els.exportBtn.disabled = doneCount === 0;
+}
+
+init();
+initManagers();
+initResearch();
+</script>
+</body>
+</html>
